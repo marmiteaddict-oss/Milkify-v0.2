@@ -1,15 +1,3 @@
-name: Build VST3 (Windows)
-
-on:
-push:
-workflow_dispatch:
-
-jobs:
-build:
-runs-on: windows-latest
-steps:
-- uses: actions/checkout@v4
-
   - name: Configure
     run: cmake -B build -A x64
 
