@@ -1,45 +1,62 @@
 name: Build VST3 (Windows)
 
 on:
-push:
-workflow_dispatch:
+  push:
+  workflow_dispatch:
 
 jobs:
-build:
-runs-on: windows-latest
-steps:
-- uses: actions/checkout@v4
-  - name: Configure
-    run: cmake -B build -A x64
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
 
-  - name: Build
-    run: cmake --build build --config Release --parallel
+      - name: Configure
+        run: cmake -B build -A x64
 
-  # Diagnose binary data failure
-  - name: Diagnose binary data failure
-    if: failure()
-    shell: pwsh
-    run: |
-      Write-Host "=== Repository root ==="
-      Get-ChildItem -Force | Select-Object Name, Length | Format-Table | Out-String | Write-Host
-      Write-Host "=== Assets folder ==="
-      if (Test-Path Assets) { Get-ChildItem Assets | Get-FileHash -Algorithm SHA256 | Select-Object @{n='File';e={Split-Path $_.Path -Leaf}}, @{n='Bytes';e={(Get-Item $_.Path).Length}}, Hash | Format-Table -AutoSize | Out-String -Width 250 | Write-Host } else { Write-Host "NO Assets FOLDER FOUND NEXT TO CMakeLists.txt" }
-      $dir = "build/juce_binarydata_MilkifyAssets/JuceLibraryCode"
-      Write-Host "=== Binary data input list ($dir/input_file_list) ==="
-      if (Test-Path "$dir/input_file_list") {
-        Get-Content "$dir/input_file_list" | Where-Object { $_ } | ForEach-Object { Write-Host ("exists={0} {1}" -f (Test-Path -LiteralPath $_ -PathType Leaf), $_) }
-      } else { Write-Host "input_file_list not found" }
-      Write-Host "=== Output folder ==="
-      if (Test-Path $dir) { Get-ChildItem $dir | Select-Object Name, Length | Format-Table | Out-String | Write-Host }
-      Write-Host "=== Re-running juceaide by hand ==="
-      $j = Get-ChildItem -Recurse build -Filter juceaide.exe | Select-Object -First 1
-      if ($j -and (Test-Path "$dir/input_file_list")) {
-        & $j.FullName binarydata BinaryData BinaryData.h (Resolve-Path $dir).Path (Resolve-Path "$dir/input_file_list").Path
-        Write-Host "juceaide exit code: $LASTEXITCODE"
-      } else { Write-Host "juceaide.exe or input list not found" }
+      - name: Build
+        run: cmake --build build --config Release --parallel
 
-  - name: Upload plugin
-    uses: actions/upload-artifact@v4
-    with:
-      name: Milkify-VST3-Windows
-      path: build/Milkify_artefacts/Release/VST3/
+      - name: Diagnose binary data failure
+        if: failure()
+        shell: pwsh
+        run: |
+          Write-Host "=== Repository root ==="
+          Get-ChildItem -Force | Select-Object Name, Length | Format-Table | Out-String | Write-Host
+
+          Write-Host "=== Assets folder ==="
+          if (Test-Path Assets) {
+            Get-ChildItem Assets | Get-FileHash -Algorithm SHA256 | Select-Object @{n='File';e={Split-Path $_.Path -Leaf}}, @{n='Bytes';e={(Get-Item $_.Path).Length}}, Hash | Format-Table -AutoSize | Out-String -Width 250 | Write-Host
+          } else {
+            Write-Host "NO Assets FOLDER FOUND NEXT TO CMakeLists.txt"
+          }
+
+          $dir = "build/juce_binarydata_MilkifyAssets/JuceLibraryCode"
+
+          Write-Host "=== Binary data input list ($dir/input_file_list) ==="
+          if (Test-Path "$dir/input_file_list") {
+            Get-Content "$dir/input_file_list" | Where-Object { $_ } | ForEach-Object {
+              Write-Host ("exists={0}  {1}" -f (Test-Path -LiteralPath $_ -PathType Leaf), $_)
+            }
+          } else {
+            Write-Host "input_file_list not found"
+          }
+
+          Write-Host "=== Output folder ==="
+          if (Test-Path $dir) {
+            Get-ChildItem $dir | Select-Object Name, Length | Format-Table | Out-String | Write-Host
+          }
+
+          Write-Host "=== Re-running juceaide by hand ==="
+          $j = Get-ChildItem -Recurse build -Filter juceaide.exe | Select-Object -First 1
+          if ($j -and (Test-Path "$dir/input_file_list")) {
+            & $j.FullName binarydata BinaryData BinaryData.h (Resolve-Path $dir).Path (Resolve-Path "$dir/input_file_list").Path
+            Write-Host "juceaide exit code: $LASTEXITCODE"
+          } else {
+            Write-Host "juceaide.exe or input list not found"
+          }
+
+      - name: Upload plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: Milkify-VST3-Windows
+          path: build/Milkify_artefacts/Release/VST3/
